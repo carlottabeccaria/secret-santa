@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chi è stato il tuo Babbo Natale segreto?</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800&family=Nunito:wght@500;800&display=swap" rel="stylesheet">
+<style>
+  :root{--notte:#17264d;--neve:#f7f9ff;--rosso:#d7263d;--oro:#ffc857;--inchiostro:#1d2440}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;padding:32px 16px;font:500 1rem/1.5 Nunito,sans-serif;color:var(--neve);
+    background:radial-gradient(circle,#fff9 1.5px,transparent 2px) 0 0/90px 110px,radial-gradient(circle,#fff5 1px,transparent 2px) 40px 60px/70px 80px,var(--notte);
+    animation:neve 14s linear infinite}
+  @keyframes neve{to{background-position:0 440px,40px 380px}}
+  @media (prefers-reduced-motion:reduce){body{animation:none}}
+  main{max-width:420px;margin:auto}
+  h1{font:800 2.4rem/1.1 Fraunces,serif;text-align:center;margin:0 0 28px}
+  .biglietto{position:relative;background:var(--neve);color:var(--inchiostro);padding:44px 24px 20px;
+    clip-path:polygon(16% 0,84% 0,100% 56px,100% 100%,0 100%,0 56px)}
+  .biglietto::before{content:"";position:absolute;top:14px;left:calc(50% - 9px);width:18px;height:18px;border-radius:50%;background:var(--notte);box-shadow:0 0 0 4px var(--oro)}
+  label{font-weight:800;display:block;margin-top:14px}
+  select,button{width:100%;font:800 1.05rem Nunito,sans-serif;padding:12px;border-radius:12px;margin-top:6px}
+  select{border:2px solid #c9d1e8;background:#fff;color:var(--inchiostro)}
+  button{border:0;background:var(--rosso);color:#fff;margin-top:20px;cursor:pointer;box-shadow:0 4px 0 #8f1425}
+  button:active{transform:translateY(3px);box-shadow:0 1px 0 #8f1425}
+  button:disabled{opacity:.5;cursor:default}
+  :focus-visible{outline:3px solid var(--oro);outline-offset:2px}
+  #vite{text-align:center;font-size:1.8rem;letter-spacing:8px;margin:14px 0 0;min-height:2.7rem}
+  #msg{text-align:center;font-weight:800;margin:4px 0;min-height:1.5em}
+  h2{font:800 1.5rem Fraunces,serif;margin:36px 0 8px}
+  ol{list-style:none;padding:0;margin:0}
+  li{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;margin-bottom:8px;border-radius:12px;background:#ffffff1a}
+  li.vinto{background:var(--oro);color:var(--inchiostro);font-weight:800}
+</style>
+</head>
+<body>
+<main>
+  <h1>Chi è stato il tuo Babbo Natale segreto?</h1>
+  <div class="biglietto">
+    <label for="io">Io sono</label><select id="io"></select>
+    <label for="chi">A farmi il regalo è stato</label><select id="chi"></select>
+    <button id="vai" disabled>Prova a indovinare</button>
+    <p id="vite"></p>
+    <p id="msg" aria-live="polite">Carico…</p>
+  </div>
+  <h2>Classifica</h2>
+  <ol id="lista"></ol>
+</main>
+<script>
+  // Incolla qui l’URL /exec del deployment di Apps Script
+  const API = 'https://script.google.com/macros/s/AKfycbxRrdD5wf0DQG6zRk8LnuC9AG585R4wTistiLgByHEd4Frlpd3Yp8pdLdKvotxc5j8dIg/exec';
+  const $ = id => document.getElementById(id);
+  let dati;
+
+  function vite() {
+    const r = dati.classifica.find(x => x.nome === $('io').value);
+    $('vite').textContent = $('io').value ? '🎁'.repeat(dati.max - (r ? r.tentativi : 0)) : '';
+    $('vai').disabled = !!r && (r.ok || r.tentativi >= dati.max);
+  }
+  function mostra(d) {
+    dati = d;
+    if (!$('io').options.length) {
+      for (const id of ['io', 'chi']) {
+        $(id).add(new Option('Scegli…', ''));
+        d.nomi.forEach(n => $(id).add(new Option(n, n)));
+      }
+    }
+    $('msg').textContent = d.msg || '';
+    $('lista').textContent = d.classifica.length ? '' : 'Ancora nessun tentativo. Inizia tu!';
+    d.classifica.forEach(r => {
+      const li = document.createElement('li');
+      if (r.ok) li.className = 'vinto';
+      const a = document.createElement('span'), b = document.createElement('span');
+      a.textContent = r.nome;
+      b.textContent = r.ok ? 'indovinato al ' + r.tentativi + '°' : r.tentativi >= d.max ? 'non ha indovinato' : r.tentativi + ' di ' + d.max + ' usati';
+      li.append(a, b);
+      $('lista').append(li);
+    });
+    vite();
+  }
+  async function chiama(opzioni) {
+    try {
+      const r = await fetch(API, opzioni);
+      mostra(await r.json());
+    } catch (e) {
+      $('msg').textContent = 'Connessione fallita, ricarica la pagina.';
+    }
+  }
+  $('io').onchange = vite;
+  $('vai').onclick = () => {
+    const io = $('io').value, chi = $('chi').value;
+    if (!io || !chi || io === chi) { $('msg').textContent = 'Scegli due nomi diversi.'; return; }
+    if (!confirm('Confermi ' + chi + '?')) return;
+    $('vai').disabled = true;
+    $('msg').textContent = 'Controllo…';
+    chiama({ method: 'POST', body: JSON.stringify({ io, chi }) });
+  };
+  chiama();
+</script>
+</body>
+</html>
