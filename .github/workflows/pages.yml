@@ -33,7 +33,7 @@ jobs:
       - name: Prepara il sito
         uses: actions/upload-pages-artifact@v3
         with:
-          path: './public'
+          path: './secret-santa/public'
 
       - name: Pubblica
         id: deployment
